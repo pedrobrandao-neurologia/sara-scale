@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e-SARA | Escala para Avaliação e Classificação de Ataxia</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f8f9fa;
+            --card-border: #e9ecef;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--primary-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            padding-bottom: 80px; /* Espaço para footer */
+        }
+
+        /* Cabeçalho */
+        .app-header {
+            background-color: white;
+            border-bottom: 3px solid var(--accent-color);
+            padding: 1rem 0;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        /* Cartões de Itens */
+        .item-card {
+            background: white;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .item-card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .item-header {
+            background-color: #f1f3f5;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--card-border);
+            font-weight: 600;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .item-body {
+            padding: 20px;
+        }
+
+        .instruction-text {
+            font-style: italic;
+            color: #6c757d;
+            margin-bottom: 15px;
+            font-size: 0.95rem;
+            background: #fff3cd;
+            padding: 8px;
+            border-left: 4px solid #ffc107;
+            border-radius: 4px;
+        }
+
+        /* Opções de Resposta */
+        .option-label {
+            display: block;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .option-label:hover {
+            background-color: #f8f9fa;
+            border-color: var(--accent-color);
+        }
+
+        .option-input:checked + .option-content {
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+        
+        .option-label.selected {
+            background-color: #e7f1ff;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 1px var(--accent-color);
+        }
+
+        .score-badge {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-right: 8px;
+            min-width: 24px;
+            display: inline-block;
+            text-align: center;
+        }
+
+        /* Bilateral (Esq/Dir) */
+        .bilateral-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .side-column {
+            flex: 1;
+            min-width: 300px;
+            background: #fff;
+            padding: 10px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+        .side-title {
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #6c757d;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #dee2e6;
+            padding-bottom: 5px;
+        }
+
+        /* Barra Lateral Fixa (Desktop) ou Flutuante (Mobile) */
+        .score-panel {
+            background: var(--primary-color);
+            color: white;
+            border-radius: 8px;
+            padding: 15px;
+            position: sticky;
+            top: 20px;
+        }
+
+        .total-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-align: center;
+            line-height: 1;
+        }
+
+        .total-label {
+            text-align: center;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            opacity: 0.8;
+        }
+
+        /* Footer e Avisos */
+        .disclaimer-footer {
+            margin-top: 40px;
+            padding: 20px 0;
+            border-top: 1px solid #dee2e6;
+            font-size: 0.85rem;
+            color: #6c757d;
+            text-align: center;
+        }
+
+        /* Botões de Ação */
+        .action-bar {
+            background: white;
+            padding: 15px;
+            border-top: 1px solid #dee2e6;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* Utils */
+        .required-asterisk { color: #dc3545; }
+        .hidden-print { }
+        @media print {
+            .no-print, .action-bar, .score-panel-mobile { display: none !important; }
+            body { padding-bottom: 0; background-color: white; }
+            .item-card { break-inside: avoid; border: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header class="app-header no-print">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h4 m-0"><i class="fas fa-notes-medical me-2"></i>SARA Eletrônica</h1>
+                    <small class="text-muted">Scale for the Assessment and Rating of Ataxia</small>
+                </div>
+                <div>
+                    <button class="btn btn-outline-secondary btn-sm me-2" @click="resetForm">
+                        <i class="fas fa-redo me-1"></i> Nova Avaliação
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" @click="toggleHelp">
+                        <i class="fas fa-question-circle"></i> Ajuda
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mb-5">
+        <div class="row">
+            <div class="col-lg-9">
+                
+                <div class="card mb-4 shadow-sm border-0">
+                    <div class="card-header bg-white fw-bold">
+                        <i class="fas fa-user-tag me-2"></i>Dados do Participante & Avaliação
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">ID do Participante <span class="required-asterisk">*</span></label>
+                                <input type="text" class="form-control" v-model="metadata.participantId" placeholder="Ex: P-001">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Avaliador</label>
+                                <input type="text" class="form-control" v-model="metadata.evaluator" placeholder="Nome do Avaliador">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Data da Avaliação</label>
+                                <input type="datetime-local" class="form-control" v-model="metadata.date">
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="consentCheck" v-model="consentGiven">
+                                    <label class="form-check-label text-muted small" for="consentCheck">
+                                        Declaro que tenho consentimento para coletar estes dados para fins de pesquisa/clínicos e entendo que os dados são processados localmente neste navegador.
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-for="(item, index) in scaleData" :key="item.id" :id="'item-' + item.id" class="item-card">
+                    <div class="item-header">
+                        <span>{{ item.id }}) {{ item.title }}</span>
+                        <span class="badge bg-light text-dark border" v-if="getItemScore(item) !== null">
+                            Score: {{ getItemScore(item) }}
+                        </span>
+                        <span class="badge bg-danger" v-else>Pendente</span>
+                    </div>
+                    
+                    <div class="item-body">
+                        <div class="instruction-text">
+                            <i class="fas fa-info-circle me-1"></i> {{ item.instruction }}
+                        </div>
+
+                        <div v-if="!item.bilateral">
+                            <div v-for="opt in item.options" :key="opt.value" 
+                                 class="option-label" 
+                                 :class="{ 'selected': responses[item.id] === opt.value }"
+                                 @click="responses[item.id] = opt.value">
+                                <input type="radio" :name="'item-' + item.id" :value="opt.value" 
+                                       v-model="responses[item.id]" class="d-none option-input">
+                                <span class="option-content">
+                                    <span class="score-badge">{{ opt.value }}</span>
+                                    {{ opt.text }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div v-else class="bilateral-container">
+                            <div class="side-column">
+                                <div class="side-title text-primary"><i class="fas fa-hand-point-left me-1"></i> Esquerda</div>
+                                <div v-for="opt in item.options" :key="'L'+opt.value" 
+                                     class="option-label"
+                                     :class="{ 'selected': responses[item.id]?.L === opt.value }"
+                                     @click="setBilateralResponse(item.id, 'L', opt.value)">
+                                    <span class="score-badge">{{ opt.value }}</span>
+                                    {{ opt.text }}
+                                </div>
+                            </div>
+                            <div class="side-column">
+                                <div class="side-title text-primary"><i class="fas fa-hand-point-right me-1"></i> Direita</div>
+                                <div v-for="opt in item.options" :key="'R'+opt.value" 
+                                     class="option-label"
+                                     :class="{ 'selected': responses[item.id]?.R === opt.value }"
+                                     @click="setBilateralResponse(item.id, 'R', opt.value)">
+                                    <span class="score-badge">{{ opt.value }}</span>
+                                    {{ opt.text }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <input type="text" class="form-control form-control-sm" 
+                                   v-model="comments[item.id]" 
+                                   placeholder="Observações para este item (opcional)...">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-5">
+                    <div class="card-body">
+                        <label class="form-label fw-bold">Observações Gerais / Conclusão</label>
+                        <textarea class="form-control" rows="3" v-model="metadata.generalNotes"></textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="col-lg-3 no-print">
+                <div class="score-panel shadow">
+                    <div class="total-label">Escore Total SARA</div>
+                    <div class="total-display">{{ totalScore }} <span style="font-size:1rem; font-weight:normal">/ 40</span></div>
+                    <hr class="bg-white">
+                    
+                    <div class="mb-2">
+                        <small>Progresso:</small>
+                        <div class="progress" style="height: 10px;">
+                            <div class="progress-bar bg-info" role="progressbar" 
+                                 :style="{ width: progressPercent + '%' }"></div>
+                        </div>
+                        <div class="text-end small mt-1">{{ answeredCount }} / {{ scaleData.length }} itens</div>
+                    </div>
+
+                    <div v-if="missingItems.length > 0" class="alert alert-warning text-dark p-2 small mt-3">
+                        <strong>Faltam itens:</strong>
+                        <ul class="mb-0 ps-3">
+                            <li v-for="id in missingItems" :key="id">Item {{ id }}</li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-4 d-grid gap-2">
+                         <button class="btn btn-light btn-sm text-dark" @click="saveDraft">
+                            <i class="fas fa-save me-1"></i> Salvar Rascunho
+                        </button>
+                        <button class="btn btn-outline-light btn-sm" @click="copyJSON" :disabled="!consentGiven">
+                            <i class="fas fa-copy me-1"></i> Copiar JSON
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="action-bar no-print">
+        <div class="d-flex align-items-center me-auto ms-3 text-muted small">
+            <span v-if="!consentGiven" class="text-danger"><i class="fas fa-exclamation-triangle"></i> Consentimento necessário para exportar.</span>
+            <span v-else class="text-success"><i class="fas fa-check-circle"></i> Pronto para exportar.</span>
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn btn-dark" @click="exportJSON" :disabled="!consentGiven">
+                <i class="fas fa-file-code me-1"></i> JSON
+            </button>
+            <button class="btn btn-success" @click="showCSVModal = true" :disabled="!consentGiven">
+                <i class="fas fa-file-csv me-1"></i> CSV
+            </button>
+            <button class="btn btn-primary" @click="exportPDF" :disabled="!consentGiven">
+                <i class="fas fa-file-pdf me-1"></i> PDF
+            </button>
+        </div>
+    </div>
+
+    <div v-if="showHelp" class="modal fade show d-block" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sobre a SARA Eletrônica</h5>
+                    <button type="button" class="btn-close" @click="toggleHelp"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Esta aplicação digital implementa a <strong>Scale for the Assessment and Rating of Ataxia (SARA)</strong>.</p>
+                    <h6>Instruções de Uso:</h6>
+                    <ul>
+                        <li>Preencha o ID do participante e data.</li>
+                        <li>Para cada item, selecione a opção que melhor descreve o desempenho do paciente.</li>
+                        <li>Itens 5 a 8 são bilaterais: avalie direita e esquerda separadamente. O sistema calcula a média automaticamente.</li>
+                        <li>O botão "Salvar Rascunho" armazena os dados no seu navegador (localStorage) para continuar depois.</li>
+                    </ul>
+                    <h6>Cálculo do Escore:</h6>
+                    <p>A pontuação total varia de 0 (sem ataxia) a 40 (ataxia mais severa).</p>
+                    <p><em>Referência: Schmitz-Hübsch T, et al. Scale for the assessment and rating of ataxia: development of a new clinical scale. Neurology. 2006;66(11):1717-20.</em></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @click="toggleHelp">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showCSVModal" class="modal fade show d-block" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Formato do CSV</h5>
+                    <button type="button" class="btn-close" @click="showCSVModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-grid gap-3">
+                        <button class="btn btn-outline-primary text-start" @click="exportCSV('wide')">
+                            <strong>Formato Wide (Largo)</strong><br>
+                            <small class="text-muted">Uma linha por participante. Ideal para Excel/SPSS.</small>
+                        </button>
+                        <button class="btn btn-outline-secondary text-start" @click="exportCSV('long')">
+                            <strong>Formato Long (Longo)</strong><br>
+                            <small class="text-muted">Múltiplas linhas (uma por item). Ideal para bancos de dados relacionais.</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="disclaimer-footer container no-print">
+        <p><strong>Isenção de Responsabilidade:</strong> Esta é uma ferramenta de apoio à pesquisa e não substitui o julgamento clínico profissional.</p>
+        <p>Nenhum dado é enviado para servidores externos. Todo o processamento ocorre no dispositivo do usuário.</p>
+        <p class="mt-2 text-muted" style="font-size: 0.75rem;">Implementação baseada no documento original da SARA.</p>
+    </footer>
+
+</div>
+
+<script>
+const { createApp } = Vue;
+const { jsPDF } = window.jspdf;
+
+// DADOS DA ESCALA SARA (Extraídos e traduzidos para PT-BR padrão clínico)
+const SARA_SCALE = [
+    {
+        id: 1,
+        title: "Marcha (Gait)",
+        instruction: "Peça ao paciente para: 1) andar a uma distância segura paralelo a uma parede, fazer meia volta e retornar; 2) andar em tandem (calcanhar-dedo) sem apoio.",
+        bilateral: false,
+        options: [
+            { value: 0, text: "Normal, sem dificuldades ao andar, virar ou andar em tandem (até um passo em falso permitido)." },
+            { value: 1, text: "Leve dificuldade, visível apenas ao andar 10 passos consecutivos em tandem." },
+            { value: 2, text: "Claramente anormal, andar em tandem > 10 passos não é possível." },
+            { value: 3, text: "Cambaleio considerável, dificuldades na meia-volta, mas sem apoio." },
+            { value: 4, text: "Cambaleio marcado, apoio intermitente na parede necessário." },
+            { value: 5, text: "Cambaleio severo, apoio permanente de uma bengala ou braço necessário." },
+            { value: 6, text: "Anda > 10m apenas com forte apoio (duas bengalas/andador ou acompanhante)." },
+            { value: 7, text: "Anda < 10m apenas com forte apoio (duas bengalas/andador ou acompanhante)." },
+            { value: 8, text: "Incapaz de andar, mesmo com apoio." }
+        ]
+    },
+    {
+        id: 2,
+        title: "Postura Estática (Stance)",
+        instruction: "Peça para ficar de pé: 1) posição natural, 2) pés juntos, 3) tandem. Sem sapatos, olhos abertos.",
+        bilateral: false,
+        options: [
+            { value: 0, text: "Normal, capaz de ficar em tandem por > 10s." },
+            { value: 1, text: "Capaz de ficar com pés juntos sem oscilar, mas não em tandem por > 10s." },
+            { value: 2, text: "Capaz de ficar com pés juntos > 10s, mas com oscilação." },
+            { value: 3, text: "Capaz de ficar > 10s sem apoio em posição natural, mas não com pés juntos." },
+            { value: 4, text: "Capaz de ficar > 10s em posição natural apenas com apoio intermitente." },
+            { value: 5, text: "Capaz de ficar > 10s em posição natural apenas com apoio constante de um braço." },
+            { value: 6, text: "Incapaz de ficar por > 10s mesmo com apoio constante de um braço." }
+        ]
+    },
+    {
+        id: 3,
+        title: "Sentado (Sitting)",
+        instruction: "Sentado na maca de exame sem apoio dos pés, olhos abertos, braços estendidos à frente.",
+        bilateral: false,
+        options: [
+            { value: 0, text: "Normal, sem dificuldades sentado > 10s." },
+            { value: 1, text: "Leve dificuldade, oscilação intermitente." },
+            { value: 2, text: "Oscilação constante, mas capaz de sentar > 10s sem apoio." },
+            { value: 3, text: "Capaz de sentar > 10s apenas com apoio intermitente." },
+            { value: 4, text: "Incapaz de sentar > 10s sem apoio contínuo." }
+        ]
+    },
+    {
+        id: 4,
+        title: "Distúrbio da Fala (Speech)",
+        instruction: "Avaliado durante conversa normal.",
+        bilateral: false,
+        options: [
+            { value: 0, text: "Normal." },
+            { value: 1, text: "Sugestão de distúrbio da fala." },
+            { value: 2, text: "Fala prejudicada, mas fácil de entender." },
+            { value: 3, text: "Palavras ocasionais difíceis de entender." },
+            { value: 4, text: "Muitas palavras difíceis de entender." },
+            { value: 5, text: "Apenas palavras isoladas compreensíveis." },
+            { value: 6, text: "Fala ininteligível / anartria." }
+        ]
+    },
+    {
+        id: 5,
+        title: "Perseguição do Dedo (Finger Chase)",
+        instruction: "Paciente segue movimentos do dedo do examinador. Média das últimas 3 tentativas.",
+        bilateral: true,
+        options: [
+            { value: 0, text: "Sem dismetria." },
+            { value: 1, text: "Dismetria, hipo/hipermetria < 5 cm." },
+            { value: 2, text: "Dismetria, hipo/hipermetria < 15 cm." },
+            { value: 3, text: "Dismetria, hipo/hipermetria > 15 cm." },
+            { value: 4, text: "Incapaz de realizar 5 movimentos de pontaria." }
+        ]
+    },
+    {
+        id: 6,
+        title: "Index-Nariz (Nose-finger test)",
+        instruction: "Apontar repetidamente do nariz para o dedo do examinador (a 90% do alcance).",
+        bilateral: true,
+        options: [
+            { value: 0, text: "Sem tremor." },
+            { value: 1, text: "Tremor com amplitude < 2 cm." },
+            { value: 2, text: "Tremor com amplitude < 5 cm." },
+            { value: 3, text: "Tremor com amplitude > 5 cm." },
+            { value: 4, text: "Incapaz de realizar 5 movimentos de pontaria." }
+        ]
+    },
+    {
+        id: 7,
+        title: "Movimentos Alternados Rápidos (Fast alternating hand)",
+        instruction: "10 ciclos de prono-supinação da mão sobre a coxa o mais rápido possível.",
+        bilateral: true,
+        options: [
+            { value: 0, text: "Normal, sem irregularidades (realiza < 10s)." },
+            { value: 1, text: "Levemente irregular (realiza < 10s)." },
+            { value: 2, text: "Claramente irregular, movimentos difíceis de distinguir, mas < 10s." },
+            { value: 3, text: "Muito irregular, interrupções relevantes, > 10s." },
+            { value: 4, text: "Incapaz de completar 10 ciclos." }
+        ]
+    },
+    {
+        id: 8,
+        title: "Calcanhar-Joelho (Heel-shin slide)",
+        instruction: "Deitado, tocar calcanhar no joelho oposto e deslizar pela tíbia. 3 vezes.",
+        bilateral: true,
+        options: [
+            { value: 0, text: "Normal, mantém contato com a tíbia." },
+            { value: 1, text: "Levemente anormal, contato mantido." },
+            { value: 2, text: "Claramente anormal, sai da tíbia até 3 vezes." },
+            { value: 3, text: "Severamente anormal, sai da tíbia 4 ou mais vezes." },
+            { value: 4, text: "Incapaz de realizar a tarefa." }
+        ]
+    }
+];
+
+createApp({
+    data() {
+        return {
+            scaleData: SARA_SCALE,
+            metadata: {
+                participantId: '',
+                evaluator: '',
+                date: new Date().toISOString().slice(0, 16),
+                generalNotes: ''
+            },
+            responses: {}, // { 1: score, 5: { L: score, R: score } }
+            comments: {},
+            consentGiven: false,
+            showHelp: false,
+            showCSVModal: false
+        }
+    },
+    created() {
+        // Inicializa estrutura de respostas
+        this.scaleData.forEach(item => {
+            if (item.bilateral) {
+                this.responses[item.id] = { L: null, R: null };
+            } else {
+                this.responses[item.id] = null;
+            }
+        });
+        
+        // Tenta carregar rascunho
+        const draft = localStorage.getItem('sara_draft');
+        if (draft) {
+            try {
+                const parsed = JSON.parse(draft);
+                this.metadata = parsed.metadata;
+                this.responses = parsed.responses;
+                this.comments = parsed.comments || {};
+            } catch(e) { console.error("Erro ao carregar rascunho", e); }
+        }
+    },
+    computed: {
+        answeredCount() {
+            let count = 0;
+            this.scaleData.forEach(item => {
+                if(item.bilateral) {
+                    if(this.responses[item.id]?.L !== null && this.responses[item.id]?.R !== null) count++;
+                } else {
+                    if(this.responses[item.id] !== null) count++;
+                }
+            });
+            return count;
+        },
+        progressPercent() {
+            return (this.answeredCount / this.scaleData.length) * 100;
+        },
+        missingItems() {
+            const missing = [];
+            this.scaleData.forEach(item => {
+                if(item.bilateral) {
+                    if(this.responses[item.id]?.L === null || this.responses[item.id]?.R === null) missing.push(item.id);
+                } else {
+                    if(this.responses[item.id] === null) missing.push(item.id);
+                }
+            });
+            return missing;
+        },
+        totalScore() {
+            let total = 0;
+            this.scaleData.forEach(item => {
+                const s = this.getItemScore(item);
+                if (s !== null) total += parseFloat(s);
+            });
+            return total; // Pode ser decimal (ex: 15.5)
+        }
+    },
+    methods: {
+        setBilateralResponse(itemId, side, value) {
+            // Garante reatividade profunda
+            if(!this.responses[itemId]) this.responses[itemId] = {L: null, R: null};
+            this.responses[itemId][side] = value;
+        },
+        getItemScore(item) {
+            if (item.bilateral) {
+                const r = this.responses[item.id];
+                if (r && r.L !== null && r.R !== null) {
+                    return (r.L + r.R) / 2;
+                }
+                return null;
+            } else {
+                return this.responses[item.id];
+            }
+        },
+        getItemResponseLabel(item) {
+            if (item.bilateral) {
+                const r = this.responses[item.id];
+                if (!r || r.L === null || r.R === null) return "Incompleto";
+                return `Esq: ${r.L} | Dir: ${r.R}`;
+            } else {
+                const val = this.responses[item.id];
+                if (val === null) return "Não respondido";
+                const opt = item.options.find(o => o.value === val);
+                return opt ? `(${val}) ${opt.text.substring(0, 50)}...` : String(val);
+            }
+        },
+        saveDraft() {
+            const data = {
+                metadata: this.metadata,
+                responses: this.responses,
+                comments: this.comments,
+                timestamp: new Date().toISOString()
+            };
+            localStorage.setItem('sara_draft', JSON.stringify(data));
+            alert('Rascunho salvo no navegador!');
+        },
+        resetForm() {
+            if(confirm("Tem certeza? Isso apagará todos os dados atuais.")) {
+                this.metadata.participantId = '';
+                this.metadata.generalNotes = '';
+                this.comments = {};
+                this.scaleData.forEach(item => {
+                    if (item.bilateral) this.responses[item.id] = { L: null, R: null };
+                    else this.responses[item.id] = null;
+                });
+                localStorage.removeItem('sara_draft');
+                window.scrollTo(0,0);
+            }
+        },
+        toggleHelp() {
+            this.showHelp = !this.showHelp;
+        },
+        
+        // --- EXPORTAÇÃO ---
+        
+        validateExport() {
+            if (this.missingItems.length > 0) {
+                alert(`Por favor, preencha os itens faltantes: ${this.missingItems.join(', ')}`);
+                document.getElementById('item-' + this.missingItems[0]).scrollIntoView({behavior: 'smooth'});
+                return false;
+            }
+            if (!this.metadata.participantId) {
+                alert("O ID do participante é obrigatório.");
+                return false;
+            }
+            return true;
+        },
+
+        copyJSON() {
+            const data = JSON.stringify({
+                metadata: this.metadata,
+                scale: "SARA",
+                total_score: this.totalScore,
+                items: this.responses,
+                comments: this.comments
+            }, null, 2);
+            navigator.clipboard.writeText(data).then(() => alert("JSON copiado para área de transferência!"));
+        },
+
+        exportJSON() {
+            if(!this.validateExport()) return;
+            const data = {
+                scale: "SARA",
+                version: "1.0",
+                exported_at: new Date().toISOString(),
+                metadata: this.metadata,
+                scores: {
+                    total: this.totalScore,
+                    item_details: this.scaleData.map(item => ({
+                        id: item.id,
+                        title: item.title,
+                        score: this.getItemScore(item),
+                        raw_response: this.responses[item.id],
+                        comment: this.comments[item.id] || ""
+                    }))
+                }
+            };
+            this.downloadFile(`SARA_${this.metadata.participantId}.json`, JSON.stringify(data, null, 2), 'application/json');
+        },
+
+        exportCSV(format) {
+            if(!this.validateExport()) return;
+            this.showCSVModal = false;
+            let csvContent = "";
+            
+            if (format === 'wide') {
+                // Header
+                const headers = ["Participant_ID", "Date", "Evaluator", "Total_Score", "Notes"];
+                this.scaleData.forEach(i => {
+                    if(i.bilateral) {
+                        headers.push(`Item_${i.id}_Score`, `Item_${i.id}_L`, `Item_${i.id}_R`, `Item_${i.id}_Comment`);
+                    } else {
+                        headers.push(`Item_${i.id}_Score`, `Item_${i.id}_Comment`);
+                    }
+                });
+                csvContent += headers.join(",") + "\n";
+                
+                // Row
+                const row = [
+                    this.metadata.participantId, this.metadata.date, this.metadata.evaluator, this.totalScore, `"${this.metadata.generalNotes}"`
+                ];
+                
+                this.scaleData.forEach(i => {
+                    const score = this.getItemScore(i);
+                    const comment = `"${this.comments[i.id] || ''}"`;
+                    if(i.bilateral) {
+                        row.push(score, this.responses[i.id].L, this.responses[i.id].R, comment);
+                    } else {
+                        row.push(score, comment);
+                    }
+                });
+                csvContent += row.join(",");
+
+            } else {
+                // Long format
+                csvContent = "Participant_ID,Date,Item_ID,Item_Title,Score,Raw_Value,Side,Comment\n";
+                this.scaleData.forEach(i => {
+                    const score = this.getItemScore(i);
+                    const comment = `"${this.comments[i.id] || ''}"`;
+                    
+                    if(i.bilateral) {
+                        // Linha para Esquerda
+                        csvContent += `${this.metadata.participantId},${this.metadata.date},${i.id},"${i.title}",${score},${this.responses[i.id].L},Left,${comment}\n`;
+                        // Linha para Direita
+                        csvContent += `${this.metadata.participantId},${this.metadata.date},${i.id},"${i.title}",${score},${this.responses[i.id].R},Right,${comment}\n`;
+                    } else {
+                        csvContent += `${this.metadata.participantId},${this.metadata.date},${i.id},"${i.title}",${score},${this.responses[i.id]},N/A,${comment}\n`;
+                    }
+                });
+            }
+
+            this.downloadFile(`SARA_${this.metadata.participantId}_${format}.csv`, csvContent, 'text/csv');
+        },
+
+        exportPDF() {
+            if(!this.validateExport()) return;
+            const doc = new jsPDF();
+            
+            // Cabeçalho
+            doc.setFontSize(18);
+            doc.text("SARA - Scale for the Assessment and Rating of Ataxia", 14, 20);
+            
+            doc.setFontSize(10);
+            doc.text(`Participante: ${this.metadata.participantId}`, 14, 30);
+            doc.text(`Data: ${this.metadata.date.replace('T', ' ')}`, 14, 35);
+            doc.text(`Avaliador: ${this.metadata.evaluator || 'N/A'}`, 14, 40);
+
+            // Resumo
+            doc.setFontSize(14);
+            doc.text(`Escore Total: ${this.totalScore} / 40`, 150, 30);
+
+            // Tabela
+            const tableData = this.scaleData.map(item => {
+                let respText = "";
+                if(item.bilateral) {
+                    respText = `Esq: ${this.responses[item.id].L} | Dir: ${this.responses[item.id].R}`;
+                } else {
+                    respText = String(this.responses[item.id]);
+                }
+                
+                return [
+                    item.id,
+                    item.title,
+                    respText,
+                    this.getItemScore(item),
+                    this.comments[item.id] || ""
+                ];
+            });
+
+            doc.autoTable({
+                startY: 50,
+                head: [['ID', 'Item', 'Resposta Bruta', 'Score', 'Obs']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [44, 62, 80] },
+                columnStyles: {
+                    0: { cellWidth: 10 },
+                    1: { cellWidth: 60 },
+                    4: { cellWidth: 40 }
+                }
+            });
+
+            if (this.metadata.generalNotes) {
+                const finalY = doc.lastAutoTable.finalY || 150;
+                doc.text("Observações Gerais:", 14, finalY + 10);
+                doc.setFontSize(10);
+                doc.text(this.metadata.generalNotes, 14, finalY + 15, { maxWidth: 180 });
+            }
+
+            // Footer
+            const pageCount = doc.internal.getNumberOfPages();
+            for(let i = 1; i <= pageCount; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.text('Gerado eletronicamente - SARA Scale', 14, 290);
+            }
+
+            doc.save(`SARA_Relatorio_${this.metadata.participantId}.pdf`);
+        },
+
+        downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
